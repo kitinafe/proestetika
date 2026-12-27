@@ -468,10 +468,15 @@ const SECTIONS = [
   ["apply", vApply]
 ];
 
+/* ошибка в одной секции не должна оставлять посетителя с пустой страницей */
+function safe(key, view) {
+  try { return view(); } catch (err) { console.error("Секция не показана:", key, err); return ""; }
+}
+
 function renderPage() {
   const app = $("#app");
   if (!app || !P.brand) return false;
-  app.innerHTML = vHeader() + `<main id="top">${SECTIONS.filter(([k]) => P[k]).map(([, view]) => view()).join("")}</main>` + vFooter();
+  app.innerHTML = vHeader() + `<main id="top">${SECTIONS.filter(([k]) => P[k]).map(([k, view]) => safe(k, view)).join("")}</main>` + vFooter();
   return true;
 }
 
