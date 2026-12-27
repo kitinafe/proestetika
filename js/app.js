@@ -94,7 +94,7 @@ function vHero() {
           <a href="#program" class="btn btn--ghost">${h.secondary}</a>
         </div>
         ${vTimer()}
-        <p class="hero__guarantee reveal">${icon("shield")}<span>${h.guarantee}</span></p>
+        <a class="hero__guarantee reveal" href="#guarantee">${icon("shield")}<span>${h.guarantee}</span></a>
       </div>
       <div class="hero__visual reveal">
         <div class="arch" data-parallax="0.05"><img src="${img(h.photo)}" alt="${attr(h.alt)}" fetchpriority="high"></div>
@@ -153,13 +153,56 @@ function vResults() {
 function vGuarantee() {
   const s = P.guarantee;
   return `
-  <section class="section section--bone guarantee" id="guarantee">
+  <section class="section guarantee" id="guarantee">
     <div class="container guarantee__grid">
-      <div class="guarantee__photo reveal"><img src="${img(s.photo)}" alt="${attr(s.alt)}" loading="lazy"></div>
-      <div>
+      <div class="guarantee__main">
         ${head(s)}
-        <p class="guarantee__text reveal">${s.text}</p>
-        <a href="#apply" class="btn btn--gold reveal">${s.btn}</a>
+        <ol class="gsteps" data-gsteps>
+          ${s.steps.map((t, i) => `<li><span>${i + 1}</span><p>${t}</p></li>`).join("")}
+        </ol>
+        <div class="gtickets">${s.tickets.map((t) => `<div class="gticket"><b>${t}</b><span>${s.ticketSub}</span></div>`).join("")}</div>
+        <p class="guarantee__text">${s.text}</p>
+        <a href="#apply" class="btn btn--green">${s.btn}</a>
+      </div>
+      <div class="guarantee__visual">
+        <div class="guarantee__photo"><img src="${img(s.photo)}" alt="${attr(s.alt)}" loading="lazy"></div>
+        <div class="seal" role="img" aria-label="${attr(s.seal)}">
+          <svg class="seal__ring" viewBox="0 0 200 200" aria-hidden="true">
+            <defs><path id="sealPath" d="M100 100m-76 0a76 76 0 1 1 152 0a76 76 0 1 1 -152 0"/></defs>
+            <text textLength="468"><textPath href="#sealPath" textLength="468">${s.seal} ✦ ${s.seal} ✦ </textPath></text>
+          </svg>
+          ${icon("shield")}
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function vBonuses() {
+  const s = P.bonuses;
+  return `
+  <section class="section section--deep bonuses" id="bonuses">
+    <div class="container bonuses__grid">
+      <div class="bonuses__side">
+        ${head(s, "", true)}
+        <div class="btotal">
+          <p class="btotal__label">${s.totalLabel}</p>
+          <p class="btotal__sum" aria-hidden="true">≈&nbsp;<b data-btotal>0</b>&nbsp;€</p>
+          <div class="btotal__bar" aria-hidden="true"><i data-bbar></i></div>
+        </div>
+      </div>
+      <div class="bonuses__list">
+        ${s.items.map((b) => `
+        <button type="button" class="bonus" role="switch" aria-checked="false" data-value="${b.value}" data-plans="${b.plans.join(" ")}"${b.stage ? ` data-stage="${b.stage}"` : ""}>
+          <span class="bonus__switch" aria-hidden="true"></span>
+          <span class="bonus__body"><b>${b.title}</b><span>${b.text}</span><em>${b.note}</em></span>
+          <span class="bonus__value">${b.value ? `+${b.value}&nbsp;€` : ""}</span>
+        </button>`).join("")}
+        <div class="bplans">
+          <p>${s.plansLabel}</p>
+          <dl>${Object.entries(s.plans).map(([k, n]) => `<div data-bplan="${k}"><dt>${n}</dt><dd></dd></div>`).join("")}</dl>
+        </div>
+        <p class="footnote footnote--light">${s.note}</p>
       </div>
     </div>
   </section>`;
@@ -417,7 +460,7 @@ const SECTIONS = [
   ["results", vResults],
   ["reviews", vReviews],
   ["cert", vCert],
-  ["bonuses", vCards("bonuses", "bonuses", "section--deep", "cards--3 cards--glass")],
+  ["bonuses", vBonuses],
   ["whom", vCards("whom", "for-whom", "section--light", "cards--3")],
   ["guarantee", vGuarantee],
   ["tariffs", vTariffs],
@@ -607,6 +650,63 @@ function initStages() {
   tick();
 }
 
+/* бонусы: включаются по очереди при прокрутке (и по нажатию), сумма растёт */
+function initBonuses() {
+  const rows = $$(".bonus").filter((r) => !r.hidden);
+  if (!rows.length) return;
+  const out = $("[data-btotal]");
+  const bar = $("[data-bbar]");
+  const val = (r) => Number(r.dataset.value);
+  const max = rows.reduce((a, r) => a + val(r), 0);
+  $$("[data-bplan]").forEach((d) => {
+    const sum = rows.filter((r) => r.dataset.plans.split(" ").includes(d.dataset.bplan)).reduce((a, r) => a + val(r), 0);
+    $("dd", d).textContent = `≈ ${sum} €`;
+    d.hidden = !sum;
+  });
+  let shown = 0, raf = 0;
+  const count = () => {
+    const to = rows.filter((r) => r.classList.contains("is-on")).reduce((a, r) => a + val(r), 0);
+    bar.style.transform = `scaleX(${to / max})`;
+    cancelAnimationFrame(raf);
+    if (REDUCED) { shown = to; out.textContent = to; return; }
+    const from = shown, t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 700);
+      shown = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      out.textContent = shown;
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  };
+  const set = (r, on) => { r.classList.toggle("is-on", on); r.setAttribute("aria-checked", on); count(); };
+  rows.forEach((r) => r.addEventListener("click", () => { r.dataset.seen = 1; set(r, !r.classList.contains("is-on")); }));
+  const queue = [];
+  let busy = false;
+  const next = () => {
+    const r = queue.shift();
+    busy = !!r;
+    if (!r) return;
+    if (!r.classList.contains("is-on")) set(r, true);
+    setTimeout(next, REDUCED ? 0 : 320);
+  };
+  const io = new IntersectionObserver((es) => {
+    es.filter((e) => e.isIntersecting).forEach((e) => {
+      /* если прокрутили быстро, включаем и пропущенные строки выше */
+      rows.slice(0, rows.indexOf(e.target) + 1).forEach((r) => { if (!r.dataset.seen) { r.dataset.seen = 1; queue.push(r); } io.unobserve(r); });
+    });
+    if (!busy) next();
+  }, { rootMargin: "0px 0px -30% 0px", threshold: .6 });
+  rows.forEach((r) => io.observe(r));
+}
+
+/* гарантия: шаги, билеты и печать появляются один раз по порядку */
+function initGuarantee() {
+  const box = $(".guarantee");
+  if (!box) return;
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { box.classList.add("is-live"); io.disconnect(); } }, { rootMargin: "0px 0px -30% 0px" });
+  io.observe($("[data-gsteps]", box));
+}
+
 function initAmbient() {
   const lines = `<svg class="ambient__lines" viewBox="0 0 1440 800" preserveAspectRatio="none">
       <path d="M-50 620 C 300 480, 600 760, 900 560 S 1300 380, 1500 520"/>
@@ -725,6 +825,8 @@ function initScrollFx() {
 /* ---------- старт ---------- */
 renderPage();
 initStages();
+initBonuses();
+initGuarantee();
 initAmbient();
 initHeader();
 initModules();
