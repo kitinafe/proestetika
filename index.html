@@ -1,92 +1,20 @@
 <!doctype html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PROЭСТЕТИКА — авторская программа Елены Смирновой</title>
-  <meta name="description" content="PROЭСТЕТИКА — программа доктора Елены Смирновой по эстетической и регенеративной гинекологии. Выберите поток: INTERNATIONAL на русском или 3.0 для врачей в Украине.">
+  <title>PROestetika international — курс з естетичної гінекології</title>
+  <meta name="description" content="Міжнародний навчальний курс Олени Смирнової з естетичної гінекології для лікарів-гінекологів та косметологів. 10 модулів, відеоуроки на макрокамеру, старт 1 лютого 2027.">
+  <link rel="alternate" hreflang="uk" href="https://kitinafe.github.io/proestetika/">
+  <link rel="alternate" hreflang="ru" href="https://kitinafe.github.io/proestetika/ru/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="hub-page">
-
-<header class="header" id="header">
-  <div class="container header__inner">
-    <a href="./" class="logo" aria-label="PROЭСТЕТИКА">
-      <span class="logo__main">PRO<em>ЭСТЕТИКА</em></span>
-      <span class="logo__sub" data-ru="dr. olena smyrnova" data-uk="dr. olena smyrnova">dr. olena smyrnova</span>
-    </a>
-    <div class="lang lang--toggle" role="group" aria-label="Язык / Мова">
-      <button class="lang__opt is-active" data-set-lang="ru" lang="ru">RU</button>
-      <button class="lang__opt" data-set-lang="uk" lang="uk">UA</button>
-    </div>
-  </div>
-</header>
-
-<main id="top">
-  <section class="hub section--dark">
-    <div class="hero__glow"></div>
-    <canvas class="dust" id="dust" aria-hidden="true"></canvas>
-    <div class="container hub__grid">
-      <div class="hub__text">
-        <p class="eyebrow reveal" data-ru="Авторская программа доктора Елены Смирновой" data-uk="Авторська програма лікарки Олени Смирнової">Авторская программа доктора Елены Смирновой</p>
-        <h1 class="hub__title reveal"><span data-ru="Эстетическая и регенеративная гинекология" data-uk="Естетична та регенеративна гінекологія">Эстетическая и регенеративная гинекология</span>
-          <span class="hero__title-italic" data-ru="Выберите свой поток обучения" data-uk="Оберіть свій потік навчання">Выберите свой поток обучения</span>
-        </h1>
-
-        <div class="hub__cards">
-          <a class="hub-card reveal" href="international/" lang="ru">
-            <span class="hub-card__tag">RU · на русском языке</span>
-            <span class="hub-card__title">PROЭСТЕТИКА <em>INTERNATIONAL</em></span>
-            <span class="hub-card__text">Международный поток для русскоязычных врачей-гинекологов из разных стран</span>
-            <span class="hub-card__meta">3 месяца · онлайн + мастер-классы в Грузии и Анталии</span>
-            <span class="hub-card__go">Перейти <span>→</span></span>
-          </a>
-          <a class="hub-card hub-card--ua reveal" href="ua/" lang="uk">
-            <span class="hub-card__tag">UA · українською мовою</span>
-            <span class="hub-card__title">PROЕСТЕТИКА <em>3.0</em></span>
-            <span class="hub-card__text">Новий потік для лікарів в Україні: напрями GYNECOLOGY та DERMA</span>
-            <span class="hub-card__meta">3 місяці · онлайн + очна практика у Львові, Грузії чи Анталії</span>
-            <span class="hub-card__go">Перейти <span>→</span></span>
-          </a>
-        </div>
-      </div>
-
-      <div class="hero__visual hub__visual reveal">
-        <div class="arch" data-parallax="0.05"><img src="images/elena-hero.jpg" alt="Елена Смирнова" fetchpriority="high"></div>
-        <div class="float-card float-card--author">
-          <p class="float-card__name" data-ru="Елена Смирнова" data-uk="Олена Смирнова">Елена Смирнова</p>
-          <span class="float-card__line"></span>
-          <p data-ru="Акушер-гинеколог,<br>гинеколог-эндокринолог" data-uk="Акушер-гінеколог,<br>гінеколог-ендокринолог">Акушер-гинеколог,<br>гинеколог-эндокринолог</p>
-        </div>
-        <div class="float-card float-card--stat"><span class="float-card__num">30+</span><span data-ru="лет клинической<br>практики" data-uk="років клінічного<br>досвіду">лет клинической<br>практики</span></div>
-      </div>
-    </div>
-  </section>
-</main>
-
-<div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
-<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
-
-<script>
-  /* Переключение языка заголовков на главной; карточки потоков всегда на своём языке */
-  (function () {
-    var KEY = "proestetika-lang";
-    var saved = null;
-    try { saved = localStorage.getItem(KEY); } catch (e) {}
-    var lang = saved || ((navigator.language || "").toLowerCase().indexOf("uk") === 0 ? "uk" : "ru");
-    function apply(l) {
-      document.documentElement.lang = l;
-      document.querySelectorAll("[data-" + l + "]").forEach(function (el) { el.innerHTML = el.getAttribute("data-" + l); });
-      document.querySelectorAll("[data-set-lang]").forEach(function (b) { b.classList.toggle("is-active", b.dataset.setLang === l); });
-      try { localStorage.setItem(KEY, l); } catch (e) {}
-    }
-    document.querySelectorAll("[data-set-lang]").forEach(function (b) { b.addEventListener("click", function () { apply(b.dataset.setLang); }); });
-    apply(lang);
-  })();
-</script>
-<script src="js/app.js"></script>
+<body>
+  <div id="app"><noscript><p style="padding:40px;color:#E5D7C4">Щоб переглянути сайт, увімкни JavaScript.</p></noscript></div>
+  <script src="js/data/uk.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

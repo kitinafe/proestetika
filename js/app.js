@@ -4,11 +4,20 @@
    этот скрипт собирает из него разметку и включает интерактив.
    ========================================================= */
 
-/* ---------- НАСТРОЙКИ: заменить на реальные ---------- */
-const TG_LINK = "https://t.me/USERNAME";            // TODO: Telegram Елены / менеджера
-const WA_LINK = "https://wa.me/000000000000";       // TODO: номер WhatsApp в международном формате
-const INSTAGRAM_LINK = "https://instagram.com/";    // TODO: Instagram Елены
-const FORM_ENDPOINT = "";                           // TODO: webhook для заявок. Пусто = демо-режим
+/* ---------- НАСТРОЙКИ ----------
+   Пустая ссылка = кнопка на сайте скрыта. */
+const TG_LINK = "";          // например "https://t.me/username"
+const WA_LINK = "";          // например "https://wa.me/380000000000"
+const INSTAGRAM_LINK = "";   // например "https://instagram.com/username"
+const FORM_ENDPOINT = "https://script.google.com/macros/s/AKfycbyigC7ANypGyi7_Uxk-A21E-Zaf40krzdDIuypxYWEtyBigervi8Mw8MdYOTWecb1aL/exec"; // Google-скрипт из telegram/Code.gs
+
+/* Этапы набора, время киевское.
+   early: предзапись со скидкой → main: до старта → late: обучение идёт, ещё можно присоединиться → closed */
+const DATES = {
+  earlyEnd: new Date("2027-01-21T00:00:00+02:00"),
+  start: new Date("2027-02-01T00:00:00+02:00"),
+  joinEnd: new Date("2027-02-11T00:00:00+02:00")
+};
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -30,6 +39,7 @@ const ICONS = {
   star: '<path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5z"/>',
   drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   zoom: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>',
   prev: '<path d="M15 5l-7 7 7 7"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
@@ -70,11 +80,6 @@ function vHeader() {
 
 function vHero() {
   const h = P.hero;
-  const dir = P.dirSwitch ? `
-    <div class="dir-switch reveal">
-      <span class="dir-switch__label">${P.dirSwitch.label}</span>
-      <div class="dir-switch__opts">${P.dirSwitch.items.map((i) => `<a href="${attr(i.href)}" class="${i.active ? "is-active" : ""}">${i.label}</a>`).join("")}</div>
-    </div>` : "";
   return `
   <section class="hero section--dark">
     <div class="hero__glow"></div>
@@ -82,14 +87,14 @@ function vHero() {
     <div class="container hero__grid">
       <div class="hero__text">
         <div class="pills reveal">${h.pills.map(([l, v]) => `<div class="pill"><span class="pill__label">${l}</span><span class="pill__value">${v}</span></div>`).join("")}</div>
-        ${dir}
-        <p class="eyebrow reveal">${h.eyebrow}</p>
         <h1 class="hero__title reveal">${h.title}<span class="hero__title-italic">${h.italic}</span></h1>
         <p class="hero__lead reveal"><span class="dash"></span>${h.lead}</p>
         <div class="hero__actions reveal">
           <a href="#apply" class="btn btn--gold">${h.primary}</a>
           <a href="#program" class="btn btn--ghost">${h.secondary}</a>
         </div>
+        ${vTimer()}
+        <p class="hero__guarantee reveal">${icon("shield")}<span>${h.guarantee}</span></p>
       </div>
       <div class="hero__visual reveal">
         <div class="arch" data-parallax="0.05"><img src="${img(h.photo)}" alt="${attr(h.alt)}" fetchpriority="high"></div>
@@ -104,75 +109,74 @@ function vHero() {
   </section>`;
 }
 
-const vStats = () => `
-  <section class="stats"><div class="container stats__grid">
-    ${P.stats.map(([n, t]) => `<div class="stat reveal"><span class="stat__num">${n}</span><span class="stat__txt">${t}</span></div>`).join("")}
-  </div></section>`;
-
-function vWhom() {
-  const s = P.whom;
+function vTimer() {
+  const T = P.timer;
   return `
-  <section class="section section--light" id="for-whom"><div class="container">
-    ${head(s)}
-    ${s.intro ? `<p class="lead-text reveal">${s.intro}</p>` : ""}
-    <div class="whom-grid">${s.cards.map((c) => `
-      <article class="whom-card reveal">
-        <div class="whom-card__head"><span class="icon-badge">${icon(c.icon)}</span><h3>${c.title}</h3></div>
-        <ul class="ticks">${c.items.map((i) => `<li>${i}</li>`).join("")}</ul>
-      </article>`).join("")}
+  <div class="timer reveal" data-timer>
+    <p class="timer__label" data-timer-label></p>
+    <div class="timer__cells" data-timer-cells aria-hidden="true">
+      ${["d", "h", "m", "s"].map((k) => `<div class="timer__cell"><b data-t="${k}">00</b><span>${T.units[k]}</span></div>`).join("")}
     </div>
-    ${s.note ? `<p class="footnote reveal">${s.note}</p>` : ""}
-  </div></section>`;
+  </div>`;
 }
 
-function vTasks() {
-  const s = P.tasks;
+/* карточки «заголовок + текст»: проблемы, причины, бонусы, кому подойдёт */
+const vCards = (key, id, tone, cls) => () => {
+  const s = P[key];
+  const light = tone === "section--dark" || tone === "section--deep";
   return `
-  <section class="section section--bone"><div class="container">
-    ${head(s, "section-head--center")}
-    <div class="result-rows">${s.rows.map(([t, r], i) => `
-      <div class="result-row reveal">
-        <div class="result-row__topic"><span class="result-row__num">${pad(i + 1)}</span><p>${t}</p></div>
-        <div class="result-row__res"><h4>${s.label}</h4><p>${r}</p></div>
-      </div>`).join("")}
+  <section class="section ${tone}" id="${id}"><div class="container">
+    ${head(s, "", light)}
+    <div class="cards ${cls}">${s.cards.map((c, i) => `
+      <article class="card reveal"${c.stage ? ` data-stage="${c.stage}"` : ""}>
+        <span class="card__n">${pad(i + 1)}</span>
+        ${c.title ? `<h3>${c.title}</h3>` : ""}
+        <p>${c.text}</p>
+        ${c.note ? `<p class="card__note">${c.note}</p>` : ""}
+      </article>`).join("")}
     </div>
   </div></section>`;
+};
+
+function vResults() {
+  const s = P.results;
+  return `
+  <section class="section section--light" id="results">
+    <div class="container results">
+      ${head(s)}
+      <ol class="results__list">${s.items.map((i) => `<li class="reveal">${i}</li>`).join("")}</ol>
+    </div>
+    <div class="container"><p class="footnote reveal">${s.note}</p></div>
+  </section>`;
+}
+
+function vGuarantee() {
+  const s = P.guarantee;
+  return `
+  <section class="section section--bone guarantee" id="guarantee">
+    <div class="container guarantee__grid">
+      <div class="guarantee__photo reveal"><img src="${img(s.photo)}" alt="${attr(s.alt)}" loading="lazy"></div>
+      <div>
+        ${head(s)}
+        <p class="guarantee__text reveal">${s.text}</p>
+        <a href="#apply" class="btn btn--gold reveal">${s.btn}</a>
+      </div>
+    </div>
+  </section>`;
 }
 
 function vModule(m, i, s) {
-  const L = s.labels;
-  const full = m.get || m.cases || m.result;
+  const open = i === 0;
   return `
-    <article class="module reveal${i === 0 ? " is-open" : ""}${m.profile ? " module--profile" : ""}">
-      <div class="module__tab"><span>${s.tabLabel} ${pad(i + 1)}</span></div>
+    <article class="module reveal${open ? " is-open" : ""}">
       <div class="module__card">
-        <button class="module__head" aria-expanded="${i === 0}">
+        <button class="module__head" aria-expanded="${open}">
           <span class="module__num">${pad(i + 1)}</span>
-          <span>
-            ${m.profile ? `<span class="module__badge">${s.profileTag}</span>` : ""}
-            <span class="module__title">${m.title}</span>
-            ${m.sub ? `<p class="module__sub">${m.sub}</p>` : ""}
-          </span>
+          <span class="module__title">${m.title}</span>
           <span class="plus" aria-hidden="true"></span>
         </button>
         <div class="module__body"><div>
-          <div class="module__content${full ? "" : " module__content--simple"}">
-            <div class="module__col">
-              <p class="module__label">${L.learn}</p>
-              <ul class="module__list">${m.learn.map((l) => `<li>${l}</li>`).join("")}</ul>
-              ${!full && m.warn ? `<p class="module__note">${m.warn}</p>` : ""}
-            </div>
-            ${full ? `
-            <div class="module__col">
-              ${m.get ? `<p class="module__label">${L.get}</p><p class="module__text">${m.get}</p>` : ""}
-              ${m.cases ? `<p class="module__label">${L.cases}</p><p class="module__text">${m.cases}</p>` : ""}
-            </div>
-            <div class="module__result">
-              <h4>${L.result}</h4>
-              <p>${m.result}</p>
-              ${m.warn ? `<p class="module__warn">${m.warn}</p>` : ""}
-            </div>` : ""}
-          </div>
+          <div class="module__desc"><p>${m.text}</p>${m.warn ? `<p class="module__note">${m.warn}</p>` : ""}</div>
         </div></div>
       </div>
     </article>`;
@@ -183,21 +187,8 @@ function vProgram() {
   return `
   <section class="section section--dark section--texture" id="program"><div class="container">
     ${head(s, "section-head--center", true)}
-    ${P.dirSwitch && s.dirNote ? `<div class="dir-note reveal">${s.dirNote}</div>` : ""}
     <div class="modules" id="modules">${s.modules.map((m, i) => vModule(m, i, s)).join("")}</div>
     ${s.note ? `<p class="footnote footnote--light reveal">${s.note}</p>` : ""}
-  </div></section>`;
-}
-
-function vPillars() {
-  const s = P.pillars;
-  const last = s.items.length - 1;
-  return `
-  <section class="section section--light"><div class="container">
-    ${head(s)}
-    <div class="pillars">${s.items.map(([t, p], i) => `
-      <div class="pillar${i === last ? " pillar--wide" : ""} reveal"><span class="pillar__n">${pad(i + 1)}</span><h3>${t}</h3><p>${p}</p></div>`).join("")}
-    </div>
   </div></section>`;
 }
 
@@ -214,8 +205,8 @@ function vAuthor() {
         <p class="eyebrow reveal">${s.eyebrow}</p>
         <h2 class="h2 h2--light reveal">${s.name} <em>${s.em}</em></h2>
         <p class="author__role reveal">${s.role}</p>
-        <div class="author__card reveal"><h3>${s.cardTitle}</h3><ul class="checks">${s.items.map((i) => `<li>${i}</li>`).join("")}</ul></div>
-        <blockquote class="quote reveal">${s.quote}<cite>${s.cite}</cite></blockquote>
+        ${s.text.map((t) => `<p class="author__p reveal">${t}</p>`).join("")}
+        <div class="author__card reveal"><ul class="checks">${s.items.map((i) => `<li>${i}</li>`).join("")}</ul></div>
         <a href="#" class="link-arrow reveal js-ig" target="_blank" rel="noopener">${s.instagram} <span>→</span></a>
       </div>
     </div>
@@ -225,7 +216,7 @@ function vAuthor() {
 function vValues() {
   const s = P.values;
   return `
-  <section class="section section--bone values"><div class="container">
+  <section class="section section--bone values" id="start"><div class="container">
     ${head(s, "section-head--center")}
     <div class="fan">${s.cards.map((c, i) => `
       <article class="fan-card fan-card--${c.tone} reveal">
@@ -243,19 +234,18 @@ function vTariffs() {
   return `
   <section class="section section--deep" id="tariffs"><div class="container">
     ${head(s, "section-head--center", true)}
+    <div class="facts reveal">${s.facts.map((f) => (Array.isArray(f) ? `<span data-stage="${f[1]}">${f[0]}</span>` : `<span>${f}</span>`)).join("")}</div>
     <div class="tariffs">${s.plans.map((t) => `
       <article class="tariff${t.featured ? " tariff--featured" : ""} reveal">
         ${t.ribbon ? `<span class="tariff__ribbon">${t.ribbon}</span>` : ""}
         <div class="tariff__top"><span class="tariff__bg">${(t.name + " ").repeat(4)}</span><span class="tariff__tag">${t.tag}</span></div>
         <h3 class="tariff__name">${t.name}</h3>
         <p class="tariff__sub">${t.sub}</p>
-        ${t.who ? `<p class="tariff__who">${t.who}</p>` : ""}
-        <ul class="tlist">${t.items.map((it) => {
-          const [text, mod] = Array.isArray(it) ? it : [it];
-          return `<li${mod ? ` class="${mod}"` : ""}>${text}</li>`;
-        }).join("")}</ul>
-        ${t.addon ? `<p class="tariff__addon">${t.addon}</p>` : ""}
-        <div class="tariff__price">${t.from ? `<span class="tariff__from">${t.from}</span>` : ""}${t.price}</div>
+        <ul class="tlist">${t.items.map((it) => `<li>${it}</li>`).join("")}${(t.off || []).map((it) => `<li class="off">${it}</li>`).join("")}</ul>
+        ${t.bonus ? `<div class="tariff__bonus"${t.bonusStage ? ` data-stage="${t.bonusStage}"` : ""}><p>${s.bonusLabel}</p>
+        <ul class="tlist">${t.bonus.map((it) => (Array.isArray(it) ? `<li data-stage="${it[1]}">${it[0]}</li>` : `<li>${it}</li>`)).join("")}</ul></div>` : ""}
+        <p class="tariff__market">${s.market}</p>
+        <div class="tariff__price"${t.priceAfter ? ` data-price="${attr(t.price)}" data-price-after="${attr(t.priceAfter)}"` : ""}>${t.price}</div>
         <div class="tariff__btns">
           <a href="#apply" class="btn btn--gold btn--block" data-tariff="${t.id}">${t.btn}</a>
           <a href="#apply" class="btn btn--light btn--block" data-tariff="${t.id}" data-question>${s.ask}</a>
@@ -263,43 +253,8 @@ function vTariffs() {
       </article>`).join("")}
     </div>
     ${s.note ? `<p class="tariffs__note reveal">${s.note}</p>` : ""}
-    ${s.extra ? `
-    <details class="vip-details reveal">
-      <summary><span>${s.extra.summary}</span><span class="plus"></span></summary>
-      <div class="vip-details__body"><p>${s.extra.text}</p>
-        ${s.extra.list ? `<ul class="vip-list">${s.extra.list.map((l) => `<li>${l}</li>`).join("")}</ul>` : ""}
-      </div>
-    </details>` : ""}
+    ${s.other ? `<p class="tariffs__other reveal">${s.other.q} <a href="${attr(s.other.href)}" lang="${attr(s.other.lang)}">${s.other.label}</a></p>` : ""}
   </div></section>`;
-}
-
-function vEvents() {
-  const s = P.events;
-  return `
-  <section class="section section--dark antalya" id="events">
-    <div class="container antalya__grid">
-      <div class="antalya__text">
-        <p class="eyebrow reveal">${s.eyebrow}</p>
-        <h2 class="h2 h2--light reveal">${s.title} <em>${s.em}</em></h2>
-        <p class="antalya__lead reveal">${s.lead}</p>
-        ${s.locations ? `<div class="locations reveal">${s.locations.map((l) => `
-          <div class="location"><span class="location__name">${l.name}</span><span class="location__lang">${l.lang}</span></div>`).join("")}</div>` : ""}
-        <div class="antalya__list">${s.items.map((i) => `<div class="mini reveal"><span>✦</span>${i}</div>`).join("")}</div>
-        ${s.org ? `
-        <details class="org reveal">
-          <summary><span>${s.org.title}</span><span class="plus"></span></summary>
-          <ul class="ticks ticks--light">${s.org.items.map((i) => `<li>${i}</li>`).join("")}</ul>
-          <p>${s.org.note}</p>
-        </details>` : ""}
-        <p class="footnote footnote--light reveal">${s.note}</p>
-      </div>
-      <div class="antalya__visual reveal">
-        <div class="antalya__sun"></div>
-        <div class="antalya__photo"><img src="${img(s.photo)}" alt="${attr(s.alt)}" loading="lazy"></div>
-        ${s.chips.map((c, i) => `<div class="antalya__chip antalya__chip--${i + 1}">${c}</div>`).join("")}
-      </div>
-    </div>
-  </section>`;
 }
 
 function vReviews() {
@@ -317,16 +272,17 @@ function vReviews() {
       </div>
     </div>
     <div class="reviews" id="reviewsTrack">${s.items.map((r) => `
-      <article class="review">
+      <article class="review${r.photo ? "" : " review--text"}">
+        ${r.photo ? `
         <button class="review__img" data-full="${attr(img(r.photo))}" aria-label="${attr(P.ui.zoom + ": " + r.name)}">
           <img src="${img(r.photo)}" alt="${attr(r.name)}" loading="lazy">
           <span class="review__zoom">${icon("zoom")}</span>
-        </button>
+        </button>` : ""}
         <div class="review__body">
           <h3 class="review__name">${r.name}</h3>
-          <p class="review__spec">${r.spec}</p>
-          <blockquote class="review__text">${r.text}</blockquote>
-          ${r.note ? `<p class="review__note">${r.note}</p>` : ""}
+          ${r.spec ? `<p class="review__spec">${r.spec}</p>` : ""}
+          ${r.story ? `<p class="review__story">${r.story}</p>` : ""}
+          ${r.text ? `<blockquote class="review__text">${r.text}</blockquote>` : ""}
         </div>
       </article>`).join("")}
     </div>
@@ -349,7 +305,7 @@ function vCert() {
     visual = `
       <div class="cert" aria-label="${attr(m.aria)}" role="img">
         <div class="cert__inner">
-          <span class="cert__logo">PRO<em>ESTETYKA</em></span>
+          <span class="cert__logo">PRO<em>ESTETIKA</em></span>
           <span class="cert__intl">international</span>
           <span class="cert__title">${m.title}</span>
           <span class="cert__line"></span>
@@ -361,12 +317,10 @@ function vCert() {
       </div>`;
   }
   return `
-  <section class="section section--bone" id="certificate">
+  <section class="section section--bone" id="includes">
     <div class="container cert__grid">
       <div class="cert__text">
-        <p class="eyebrow eyebrow--dark reveal">${s.eyebrow}</p>
         <h2 class="h2 reveal">${s.title} <em>${s.em}</em></h2>
-        <p class="reveal">${s.text}</p>
         <ul class="checks checks--dark reveal">${s.items.map((i) => `<li>${i}</li>`).join("")}</ul>
         <p class="footnote reveal">${s.note}</p>
       </div>
@@ -401,12 +355,13 @@ function vApply() {
       </div>
       <form class="form reveal" id="applyForm" novalidate>
         <input type="hidden" name="stream" value="${attr(s.stream)}">
+        <input class="form__trap" type="text" name="extra_check" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="form__row">
           <label class="field"><span>${F.name} *</span><input type="text" name="name" required autocomplete="name" placeholder="${attr(F.namePh)}"></label>
           <label class="field"><span>${F.specialty} *</span>
             <select name="specialty" required>
-              <option value="" disabled${s.defaultSpecialty ? "" : " selected"}>${F.choose}</option>
-              ${s.specialties.map((o) => `<option${o === s.defaultSpecialty ? " selected" : ""}>${o}</option>`).join("")}
+              <option value="" disabled selected>${F.choose}</option>
+              ${s.specialties.map((o) => `<option>${o}</option>`).join("")}
             </select>
           </label>
         </div>
@@ -421,11 +376,12 @@ function vApply() {
         <label class="consent"><input type="checkbox" name="consent" required> <span>${s.consent}</span></label>
         <button type="submit" class="btn btn--gold btn--block">${s.submit}</button>
         <p class="form__status" id="formStatus" role="status"></p>
+        ${TG_LINK || WA_LINK ? `
         <div class="form__or"><span>${s.or}</span></div>
         <div class="messengers">
-          <a class="msg msg--tg js-tg" href="#" target="_blank" rel="noopener">${icon("tg")}Telegram</a>
-          <a class="msg msg--wa js-wa" href="#" target="_blank" rel="noopener">${icon("wa")}WhatsApp</a>
-        </div>
+          <a class="msg msg--tg js-tg" target="_blank" rel="noopener">${icon("tg")}Telegram</a>
+          <a class="msg msg--wa js-wa" target="_blank" rel="noopener">${icon("wa")}WhatsApp</a>
+        </div>` : ""}
       </form>
     </div>
   </section>`;
@@ -455,13 +411,28 @@ function vFooter() {
   <div class="lightbox" id="lightbox" aria-hidden="true"><button class="lightbox__close" aria-label="${attr(P.ui.close)}">×</button><img alt=""></div>`;
 }
 
-const SECTIONS = { hero: vHero, stats: vStats, whom: vWhom, tasks: vTasks, program: vProgram, pillars: vPillars, author: vAuthor, values: vValues, tariffs: vTariffs, events: vEvents, reviews: vReviews, cert: vCert, faq: vFaq, apply: vApply };
-const ORDER = ["hero", "stats", "whom", "tasks", "program", "pillars", "author", "values", "tariffs", "events", "reviews", "cert", "faq", "apply"];
+const SECTIONS = [
+  ["hero", vHero],
+  ["problems", vCards("problems", "problems", "section--light", "cards--3")],
+  ["causes", vCards("causes", "causes", "section--dark", "cards--3 cards--glass")],
+  ["values", vValues],
+  ["program", vProgram],
+  ["author", vAuthor],
+  ["results", vResults],
+  ["reviews", vReviews],
+  ["cert", vCert],
+  ["bonuses", vCards("bonuses", "bonuses", "section--deep", "cards--3 cards--glass")],
+  ["whom", vCards("whom", "for-whom", "section--light", "cards--3")],
+  ["guarantee", vGuarantee],
+  ["tariffs", vTariffs],
+  ["faq", vFaq],
+  ["apply", vApply]
+];
 
 function renderPage() {
   const app = $("#app");
   if (!app || !P.brand) return false;
-  app.innerHTML = vHeader() + `<main id="top">${ORDER.filter((k) => P[k]).map((k) => SECTIONS[k]()).join("")}</main>` + vFooter();
+  app.innerHTML = vHeader() + `<main id="top">${SECTIONS.filter(([k]) => P[k]).map(([, view]) => view()).join("")}</main>` + vFooter();
   return true;
 }
 
@@ -529,9 +500,10 @@ function initReveal() {
 }
 
 function initLinks() {
-  $$(".js-tg").forEach((a) => (a.href = TG_LINK));
-  $$(".js-wa").forEach((a) => (a.href = WA_LINK));
-  $$(".js-ig").forEach((a) => (a.href = INSTAGRAM_LINK));
+  const link = (sel, href) => $$(sel).forEach((a) => (href ? (a.href = href) : a.remove()));
+  link(".js-tg", TG_LINK);
+  link(".js-wa", WA_LINK);
+  link(".js-ig", INSTAGRAM_LINK);
   const y = $("#year");
   if (y) y.textContent = new Date().getFullYear();
 }
@@ -562,23 +534,55 @@ function initForm() {
     status.classList.remove("is-error");
     if (!ok) { status.textContent = M.required; status.classList.add("is-error"); return; }
     const data = Object.fromEntries(new FormData(form));
-    data.page = location.pathname;
+    data.utm = new URLSearchParams(location.search).get("utm_source") || "";
+    const btn = $('[type="submit"]', form);
+    btn.disabled = true;
+    status.textContent = M.sending;
     try {
-      if (FORM_ENDPOINT) {
-        const res = await fetch(FORM_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-        if (!res.ok) throw new Error(res.status);
-      } else {
-        console.info("[демо] заявка:", data);
-      }
+      if (!FORM_ENDPOINT) throw new Error("FORM_ENDPOINT не задан");
+      /* без заголовка application/json: иначе браузер шлёт предзапрос, который Google-скрипт не принимает */
+      const res = await fetch(FORM_ENDPOINT, { method: "POST", body: JSON.stringify(data) });
+      const answer = await res.json();
+      if (!answer.ok) throw new Error("скрипт не принял заявку");
       form.reset();
-      if (P.apply.defaultSpecialty) form.elements.specialty.value = P.apply.defaultSpecialty;
       status.textContent = M.ok;
     } catch (err) {
+      console.warn("Заявка не отправлена:", err.message);
       status.textContent = M.fail;
       status.classList.add("is-error");
     }
+    btn.disabled = false;
   });
   $$(".field input, .field select").forEach((el) => el.addEventListener("input", () => el.closest(".field").classList.remove("is-error")));
+}
+
+/* этап набора: таймер, элементы data-stage, цены после предзаписи */
+function initStages() {
+  const box = $("[data-timer]");
+  if (!box) return;
+  /* проверка этапов на своём компьютере: ?now=2027-01-25 */
+  const test = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("now");
+  const shift = test ? new Date(test) - Date.now() : 0;
+  let current = "";
+  const tick = () => {
+    const now = Date.now() + shift;
+    const [stage, end] = now < DATES.earlyEnd ? ["early", DATES.earlyEnd]
+      : now < DATES.start ? ["main", DATES.start]
+      : now < DATES.joinEnd ? ["late", DATES.joinEnd] : ["closed", null];
+    if (stage !== current) {
+      current = stage;
+      $("[data-timer-label]").textContent = P.timer[stage];
+      $("[data-timer-cells]").hidden = !end;
+      $$("[data-stage]").forEach((el) => (el.hidden = !el.dataset.stage.split(" ").includes(stage)));
+      $$("[data-price-after]").forEach((el) => (el.textContent = stage === "early" ? el.dataset.price : el.dataset.priceAfter));
+    }
+    if (!end) return;
+    const left = Math.max(0, Math.floor((end - now) / 1000));
+    const parts = { d: Math.floor(left / 86400), h: Math.floor(left / 3600) % 24, m: Math.floor(left / 60) % 60, s: left % 60 };
+    Object.entries(parts).forEach(([k, v]) => ($(`[data-t="${k}"]`, box).textContent = pad(v)));
+    setTimeout(tick, 1000);
+  };
+  tick();
 }
 
 function initAmbient() {
@@ -659,9 +663,9 @@ function initCursorGlow() {
 
 function initSpots() {
   if (!FINE_POINTER) return;
-  $$(".whom-card, .tariff, .fan-card, .module__card, .pillar, .review, .result-row__topic, .mini, .form, .hub-card, .choice-card").forEach((el) => {
+  $$(".card, .tariff, .fan-card, .module__card, .review, .form").forEach((el) => {
     el.classList.add("spot");
-    if (el.closest(".section--light, .section--bone") && !el.classList.contains("whom-card") && !el.classList.contains("fan-card--green")) el.classList.add("spot--light");
+    if (el.closest(".section--light, .section--bone") && !el.classList.contains("fan-card--green")) el.classList.add("spot--light");
     el.addEventListener("mousemove", (e) => {
       const r = el.getBoundingClientRect();
       el.style.setProperty("--mx", `${e.clientX - r.left}px`);
@@ -698,6 +702,7 @@ function initScrollFx() {
 
 /* ---------- старт ---------- */
 renderPage();
+initStages();
 initAmbient();
 initHeader();
 initModules();
