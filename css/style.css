@@ -854,3 +854,22 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 .legal ul { margin: 0 0 1em; padding-left: 22px; }
 .legal li { margin-bottom: 8px; }
 .legal mark { background: #F3D98B; padding: 2px 6px; border-radius: 5px; }
+
+/* видеоотзывы */
+.reviews { grid-auto-columns: calc((100% - 72px) / 4); }
+.vreview { scroll-snap-align: start; }
+.vreview__btn { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: var(--r-md); overflow: hidden; cursor: pointer; background: var(--kombu); box-shadow: var(--shadow-soft); }
+.vreview__btn:focus-visible { outline: 3px solid var(--moss); outline-offset: 3px; }
+.vreview__btn img { width: 100%; height: auto; aspect-ratio: 9/16; object-fit: cover; transition: transform .6s var(--ease); }
+.vreview__btn:hover img { transform: scale(1.03); }
+.vreview__play { position: absolute; left: 50%; bottom: 26px; width: 68px; height: 68px; margin-left: -34px; display: grid; place-items: center; border-radius: 50%; background: var(--cream); color: var(--kombu); font-size: 30px; transition: background .25s; }
+.vreview__play svg { fill: currentColor; stroke: none; }
+.vreview__btn:hover .vreview__play { background: var(--gold-1); }
+.vreview__time { position: absolute; right: 12px; top: 12px; padding: 5px 10px; border-radius: 10px; background: rgba(26,33,17,.78); color: var(--cream); font-size: 13px; font-weight: 600; }
+.vreview__name { margin-top: 18px; font-family: var(--serif); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--kombu); }
+.vreview__spec { margin: 4px 0 0; font-size: 15px; color: var(--ink-soft); }
+.lightbox video { max-width: 100%; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); aspect-ratio: 9/16; border-radius: 18px; background: #000; }
+.lightbox video::cue { font: 600 17px/1.3 "Manrope", sans-serif; color: #fff; background: rgba(26,33,17,.85); }
+.lightbox__close { z-index: 2; }
+@media (max-width: 960px) { .reviews { grid-auto-columns: calc((100% - 48px) / 3); } }
+@media (max-width: 640px) { .reviews { grid-auto-columns: 68%; } .lightbox { padding: 12px; } .lightbox video { max-height: calc(100dvh - 24px); } }

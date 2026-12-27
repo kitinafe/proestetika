@@ -272,18 +272,14 @@ function vReviews() {
       </div>
     </div>
     <div class="reviews" id="reviewsTrack">${s.items.map((r) => `
-      <article class="review${r.photo ? "" : " review--text"}">
-        ${r.photo ? `
-        <button class="review__img" data-full="${attr(img(r.photo))}" aria-label="${attr(P.ui.zoom + ": " + r.name)}">
-          <img src="${img(r.photo)}" alt="${attr(r.name)}" loading="lazy">
-          <span class="review__zoom">${icon("zoom")}</span>
-        </button>` : ""}
-        <div class="review__body">
-          <h3 class="review__name">${r.name}</h3>
-          ${r.spec ? `<p class="review__spec">${r.spec}</p>` : ""}
-          ${r.story ? `<p class="review__story">${r.story}</p>` : ""}
-          ${r.text ? `<blockquote class="review__text">${r.text}</blockquote>` : ""}
-        </div>
+      <article class="vreview">
+        <button class="vreview__btn" data-video="${attr(img("video/" + r.id))}" aria-label="${attr(P.ui.watch + ": " + r.name)}">
+          <img src="${img("video/" + r.id + ".jpg")}" alt="" width="540" height="960" loading="lazy">
+          <span class="vreview__play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+          <span class="vreview__time">${r.time}</span>
+        </button>
+        <h3 class="vreview__name">${r.name}</h3>
+        <p class="vreview__spec">${r.spec}</p>
       </article>`).join("")}
     </div>
     <p class="footnote reveal">${s.note}</p>
@@ -408,7 +404,7 @@ function vFooter() {
   <a href="#" class="fab js-tg" target="_blank" rel="noopener" aria-label="Telegram">${icon("tg")}</a>
   <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
   <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
-  <div class="lightbox" id="lightbox" aria-hidden="true"><button class="lightbox__close" aria-label="${attr(P.ui.close)}">×</button><img alt=""></div>`;
+  <div class="lightbox" id="lightbox" aria-hidden="true"><button class="lightbox__close" aria-label="${attr(P.ui.close)}">×</button><img alt=""><video controls playsinline preload="none"></video></div>`;
 }
 
 const SECTIONS = [
@@ -463,10 +459,36 @@ function initLightbox() {
   const box = $("#lightbox");
   if (!box) return;
   const im = $("img", box);
-  const close = () => { box.classList.remove("is-open"); box.setAttribute("aria-hidden", "true"); };
+  const vid = $("video", box);
+  const x = $(".lightbox__close", box);
+  let from = null;
+  const open = (btn) => { from = btn; box.classList.add("is-open"); box.setAttribute("aria-hidden", "false"); x.focus(); };
+  const close = () => {
+    if (!box.classList.contains("is-open")) return;
+    box.classList.remove("is-open");
+    box.setAttribute("aria-hidden", "true");
+    vid.pause();
+    vid.removeAttribute("src");
+    vid.innerHTML = "";
+    vid.load();
+    from?.focus();
+  };
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-full]");
-    if (t) { im.src = t.dataset.full; box.classList.add("is-open"); box.setAttribute("aria-hidden", "false"); return; }
+    const v = e.target.closest("[data-video]");
+    if (t) { im.hidden = false; vid.hidden = true; im.src = t.dataset.full; open(t); return; }
+    if (v) {
+      const base = v.dataset.video;
+      const lang = P.reviews.subtitles;
+      im.hidden = true;
+      vid.hidden = false;
+      vid.poster = base + ".jpg";
+      vid.innerHTML = lang ? `<track kind="subtitles" srclang="${lang}" label="${lang.toUpperCase()}" src="${base}.${lang}.vtt" default>` : "";
+      vid.src = base + ".mp4";
+      open(v);
+      vid.play().catch(() => {});
+      return;
+    }
     if (e.target === box || e.target.closest(".lightbox__close")) close();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
@@ -663,7 +685,7 @@ function initCursorGlow() {
 
 function initSpots() {
   if (!FINE_POINTER) return;
-  $$(".card, .tariff, .fan-card, .module__card, .review, .form").forEach((el) => {
+  $$(".card, .tariff, .fan-card, .module__card, .form").forEach((el) => {
     el.classList.add("spot");
     if (el.closest(".section--light, .section--bone") && !el.classList.contains("fan-card--green")) el.classList.add("spot--light");
     el.addEventListener("mousemove", (e) => {
