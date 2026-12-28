@@ -92,8 +92,9 @@ function vHero() {
     <div class="container hero__grid">
       <div class="hero__text">
         <div class="pills reveal">${h.pills.map(([l, v]) => `<div class="pill"><span class="pill__label">${l}</span><span class="pill__value">${v}</span></div>`).join("")}</div>
-        <h1 class="hero__title reveal"><span class="hero__course">${h.course}</span>${h.title}</h1>
-        <ul class="hero__methods reveal">${h.methods.map((m) => `<li>${m}</li>`).join("")}</ul>
+        <h1 class="hero__title reveal">${h.title}</h1>
+        <p class="hero__result reveal">${h.result}</p>
+        <a class="hero__proof reveal" href="#reviews"><b aria-hidden="true">${h.proof.num}</b><span>${h.proof.text}<u>${h.proof.link}</u></span></a>
         <p class="hero__lead reveal">${h.lead}</p>
         <div class="hero__actions reveal">
           <a href="#apply" class="btn btn--gold">${h.primary}</a>
