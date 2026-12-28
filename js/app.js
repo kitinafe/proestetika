@@ -272,20 +272,23 @@ function vValues() {
   </div></section>`;
 }
 
+/* ценность бонусов тарифа по порядку колонок: берётся из блока бонусов */
+const bonusSum = (i) => P.bonuses.items.filter((b) => b.plans.includes(Object.keys(P.bonuses.plans)[i])).reduce((a, b) => a + b.value, 0);
+
 function vTariffs() {
   const s = P.tariffs;
   return `
   <section class="section section--deep" id="tariffs"><div class="container">
     ${head(s, "section-head--center", true)}
     <div class="facts reveal">${s.facts.map((f) => (Array.isArray(f) ? `<span data-stage="${f[1]}">${f[0]}</span>` : `<span>${f}</span>`)).join("")}</div>
-    <div class="tariffs">${s.plans.map((t) => `
+    <div class="tariffs">${s.plans.map((t, i) => `
       <article class="tariff${t.featured ? " tariff--featured" : ""} reveal">
         ${t.ribbon ? `<span class="tariff__ribbon">${t.ribbon}</span>` : ""}
         <div class="tariff__top"><span class="tariff__bg">${(t.name + " ").repeat(4)}</span><span class="tariff__tag">${t.tag}</span></div>
         <h3 class="tariff__name">${t.name}</h3>
         <p class="tariff__sub">${t.sub}</p>
         <ul class="tlist">${t.items.map((it) => `<li>${it}</li>`).join("")}${(t.off || []).map((it) => `<li class="off">${it}</li>`).join("")}</ul>
-        ${t.bonus ? `<div class="tariff__bonus"${t.bonusStage ? ` data-stage="${t.bonusStage}"` : ""}><p>${s.bonusLabel}</p>
+        ${t.bonus ? `<div class="tariff__bonus"${t.bonusStage ? ` data-stage="${t.bonusStage}"` : ""}><p>${bonusSum(i) ? `${s.bonusSum} ≈&nbsp;${bonusSum(i)}&nbsp;€` : s.bonusLabel}</p>
         <ul class="tlist">${t.bonus.map((it) => (Array.isArray(it) ? `<li data-stage="${it[1]}">${it[0]}</li>` : `<li>${it}</li>`)).join("")}</ul></div>` : ""}
         <p class="tariff__market">${s.market}</p>
         <div class="tariff__price"${t.priceAfter ? ` data-price="${attr(t.price)}" data-price-after="${attr(t.priceAfter)}"` : ""}>${t.price}</div>
@@ -300,15 +303,39 @@ function vTariffs() {
   </div></section>`;
 }
 
+function vCase(c, s) {
+  const L = s.labels;
+  const pic = `<img src="${img(c.id ? "video/" + c.id + ".jpg" : c.photo)}" alt="${attr(c.name)}" loading="lazy">`;
+  return `
+  <article class="case">
+    <div class="case__pic">${c.id ? `
+      <button class="case__video" data-video="${attr(img("video/" + c.id))}">${pic}<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>${L.watch}</span></button>` : pic}</div>
+    <div class="case__body">
+      <p class="case__stat"><b><span aria-hidden="true">${c.prefix || ""}</span><span data-count="${c.num}">${c.num}</span>${c.unit ? `<small>${c.unit}</small>` : ""}</b>${c.stat}</p>
+      <h3>${c.name}</h3>
+      <p class="case__spec">${c.spec}</p>
+      <dl>
+        <div><dt>${L.before}</dt><dd>${c.before}</dd></div>
+        <div><dt>${L.did}</dt><dd>${c.did}</dd></div>
+        <div class="case__after"><dt>${L.after}</dt><dd>${c.after}</dd></div>
+      </dl>
+    </div>
+  </article>`;
+}
+
 function vReviews() {
   const s = P.reviews;
   return `
   <section class="section section--light" id="reviews"><div class="container">
-    <div class="section-head section-head--split reveal">
+    <div class="section-head reveal">
       <div>
         <p class="eyebrow eyebrow--dark">${s.eyebrow}</p>
         <h2 class="h2">${s.title} <em>${s.em}</em></h2>
       </div>
+    </div>
+    <div class="cases">${s.cases.map((c) => vCase(c, s)).join("")}</div>
+    <div class="more-head">
+      <h3>${s.more}</h3>
       <div class="carousel-nav">
         <button class="round-btn" id="revPrev" aria-label="${attr(P.ui.prev)}">${icon("prev")}</button>
         <button class="round-btn" id="revNext" aria-label="${attr(P.ui.next)}">${icon("next")}</button>
@@ -712,6 +739,22 @@ function initGuarantee() {
   io.observe($("[data-gsteps]", box));
 }
 
+/* цифры в историях учениц набегают, когда карточка видна */
+function initCases() {
+  if (REDUCED) return;
+  const io = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach(({ target: el }) => {
+    io.unobserve(el);
+    const to = Number(el.dataset.count), t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / 1100));
+      el.textContent = Math.max(1, Math.round(to * (1 - Math.pow(1 - k, 2))));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }), { rootMargin: "0px 0px -20% 0px" });
+  $$("[data-count]").forEach((el) => io.observe(el));
+}
+
 function initAmbient() {
   const lines = `<svg class="ambient__lines" viewBox="0 0 1440 800" preserveAspectRatio="none">
       <path d="M-50 620 C 300 480, 600 760, 900 560 S 1300 380, 1500 520"/>
@@ -831,6 +874,7 @@ function initScrollFx() {
 renderPage();
 initStages();
 initBonuses();
+initCases();
 initGuarantee();
 initAmbient();
 initHeader();
