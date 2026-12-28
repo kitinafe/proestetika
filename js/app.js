@@ -19,6 +19,11 @@ const DATES = {
   joinEnd: new Date("2027-02-11T00:00:00+02:00")
 };
 
+/* Цены в евро: Слухач, З куратором, З тренером.
+   PRICES_AFTER начнут действовать сами после предзаписи (с 21 января). null = цены не меняются */
+const PRICES = { ua: [500, 800, 1000], intl: [800, 1300, 1600] };
+const PRICES_AFTER = null;
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const attr = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -87,8 +92,9 @@ function vHero() {
     <div class="container hero__grid">
       <div class="hero__text">
         <div class="pills reveal">${h.pills.map(([l, v]) => `<div class="pill"><span class="pill__label">${l}</span><span class="pill__value">${v}</span></div>`).join("")}</div>
-        <h1 class="hero__title reveal">${h.title}<span class="hero__title-italic">${h.italic}</span></h1>
-        <p class="hero__lead reveal"><span class="dash"></span>${h.lead}</p>
+        <h1 class="hero__title reveal"><span class="hero__course">${h.course}</span>${h.title}</h1>
+        <ul class="hero__methods reveal">${h.methods.map((m) => `<li>${m}</li>`).join("")}</ul>
+        <p class="hero__lead reveal">${h.lead}</p>
         <div class="hero__actions reveal">
           <a href="#apply" class="btn btn--gold">${h.primary}</a>
           <a href="#program" class="btn btn--ghost">${h.secondary}</a>
@@ -281,17 +287,21 @@ function vTariffs() {
   <section class="section section--deep" id="tariffs"><div class="container">
     ${head(s, "section-head--center", true)}
     <div class="facts reveal">${s.facts.map((f) => (Array.isArray(f) ? `<span data-stage="${f[1]}">${f[0]}</span>` : `<span>${f}</span>`)).join("")}</div>
+    <div class="market reveal" role="group" aria-labelledby="marketQ">
+      <p id="marketQ">${s.markets.question}</p>
+      <div class="market__opts">${["ua", "intl"].map((k) => `<button type="button" data-market="${k}"><b>${s.markets[k].name}</b><span>${s.markets[k].sub}</span></button>`).join("")}</div>
+    </div>
     <div class="tariffs">${s.plans.map((t, i) => `
       <article class="tariff${t.featured ? " tariff--featured" : ""} reveal">
         ${t.ribbon ? `<span class="tariff__ribbon">${t.ribbon}</span>` : ""}
         <div class="tariff__top"><span class="tariff__bg">${(t.name + " ").repeat(4)}</span><span class="tariff__tag">${t.tag}</span></div>
         <h3 class="tariff__name">${t.name}</h3>
         <p class="tariff__sub">${t.sub}</p>
+        <p class="tariff__market" data-market-label></p>
+        <div class="tariff__price" data-plan-price="${i}"></div>
         <ul class="tlist">${t.items.map((it) => `<li>${it}</li>`).join("")}${(t.off || []).map((it) => `<li class="off">${it}</li>`).join("")}</ul>
         ${t.bonus ? `<div class="tariff__bonus"${t.bonusStage ? ` data-stage="${t.bonusStage}"` : ""}><p>${bonusSum(i) ? `${s.bonusSum} ≈&nbsp;${bonusSum(i)}&nbsp;€` : s.bonusLabel}</p>
         <ul class="tlist">${t.bonus.map((it) => (Array.isArray(it) ? `<li data-stage="${it[1]}">${it[0]}</li>` : `<li>${it}</li>`)).join("")}</ul></div>` : ""}
-        <p class="tariff__market">${s.market}</p>
-        <div class="tariff__price"${t.priceAfter ? ` data-price="${attr(t.price)}" data-price-after="${attr(t.priceAfter)}"` : ""}>${t.price}</div>
         <div class="tariff__btns">
           <a href="#apply" class="btn btn--gold btn--block" data-tariff="${t.id}">${t.btn}</a>
           <a href="#apply" class="btn btn--light btn--block" data-tariff="${t.id}" data-question>${s.ask}</a>
@@ -299,7 +309,6 @@ function vTariffs() {
       </article>`).join("")}
     </div>
     ${s.note ? `<p class="tariffs__note reveal">${s.note}</p>` : ""}
-    ${s.other ? `<p class="tariffs__other reveal">${s.other.q} <a href="${attr(s.other.href)}" lang="${attr(s.other.lang)}">${s.other.label}</a></p>` : ""}
   </div></section>`;
 }
 
@@ -642,6 +651,7 @@ function initForm() {
       const answer = await res.json();
       if (!answer.ok) throw new Error("скрипт не принял заявку");
       form.reset();
+      showPrices();
       status.textContent = M.ok;
     } catch (err) {
       console.warn("Заявка не отправлена:", err.message);
@@ -651,6 +661,32 @@ function initForm() {
     btn.disabled = false;
   });
   $$(".field input, .field select").forEach((el) => el.addEventListener("input", () => el.closest(".field").classList.remove("is-error")));
+}
+
+/* где работает врач: от этого зависят цены и пометка в заявке */
+let market = P.tariffs?.market;
+let priceRaf = 0;
+function showPrices(animate) {
+  const M = P.tariffs.markets[market];
+  const early = Date.now() < DATES.earlyEnd;
+  const list = (!early && PRICES_AFTER ? PRICES_AFTER : PRICES)[market];
+  $$("[data-market]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.market === market));
+  $$("[data-market-label]").forEach((e) => (e.textContent = M.label));
+  const stream = $('#applyForm [name="stream"]');
+  if (stream) stream.value = `${P.apply.stream} · ${M.stream}`;
+  const els = $$("[data-plan-price]");
+  cancelAnimationFrame(priceRaf);
+  if (!animate || REDUCED) { els.forEach((e, i) => (e.textContent = `${list[i]} €`)); return; }
+  const from = els.map((e) => parseInt(e.textContent, 10) || 0), t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, Math.max(0, (t - t0) / 600));
+    els.forEach((e, i) => (e.textContent = `${Math.round(from[i] + (list[i] - from[i]) * (1 - Math.pow(1 - k, 3)))} €`));
+    if (k < 1) priceRaf = requestAnimationFrame(step);
+  };
+  priceRaf = requestAnimationFrame(step);
+}
+function initMarket() {
+  $$("[data-market]").forEach((b) => b.addEventListener("click", () => { market = b.dataset.market; showPrices(true); }));
 }
 
 /* этап набора: таймер, элементы data-stage, цены после предзаписи */
@@ -671,7 +707,7 @@ function initStages() {
       $("[data-timer-label]").textContent = P.timer[stage];
       $("[data-timer-cells]").hidden = !end;
       $$("[data-stage]").forEach((el) => (el.hidden = !el.dataset.stage.split(" ").includes(stage)));
-      $$("[data-price-after]").forEach((el) => (el.textContent = stage === "early" ? el.dataset.price : el.dataset.priceAfter));
+      showPrices();
     }
     if (!end) return;
     const left = Math.max(0, Math.floor((end - now) / 1000));
@@ -872,6 +908,7 @@ function initScrollFx() {
 
 /* ---------- старт ---------- */
 renderPage();
+initMarket();
 initStages();
 initBonuses();
 initCases();
